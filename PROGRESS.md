@@ -3,6 +3,8 @@ El estado pieza por pieza NO va acá: vive en la tabla del plan (docs/sdd/roadma
 
 # Dónde retomar
 
+- **2026-12-01: M3-65, el reenvío del equipo entra como la agencia original.** Journaway manda reservas sin copia a sales@; un reenvío de ccalomarde@ u operaciones3@ ahora entra como la agencia del encabezado copiado (cualquier agencia del CSV). Corrección el mismo día: las respuestas del equipo ("RE:") no son reenvíos (13 de 18 lo eran). Lectura real con OK del owner: 68748946437 SPAP05 · recibida; 68771043909 entró sin producto (al mail le faltaba el día 1 del Overland) y, a pedido del owner, se releyó sin IA con ese renglón: `b8c9bad2-…` SPAP05 · recibida, 7 partes (la vieja `33077946-…` descartada). Faltan sus pedidos (operaciones los arma y envía). Tourhub (canal nuevo) no está en `data/agencias.csv`: pieza aparte con el primer mail real. Subdominio: el owner entró a Ferozo (cuenta c1391889, DNS Hostmar); falta agregar el dominio en Vercel y el CNAME `reservas`.
+
 - **2026-11-27: M3-64, Iguazú por sus palabras.** La Journaway 63041086872 no reconocía IGRE01 (tercera forma de escribirlo): se sumó el nombre y se releyó el mail (US$ 0,02), que quedó como IGRE01 · recibida. Con la señal `palabras`, cualquier nombre nuevo del lado argentino o brasileño entra solo. Para otro destino que cambie: sumar una fila `palabras`.
 - **2026-11-25: M3-63, ARCH27 cargado en la real**; DK1603956 releída (US$ 0,02): ARCH27 · recibida. Además, el mail
   nuevo de Horizonte Atacama (reservas@horizonteturismo.com) se cargó desde el Excel del Drive y se cambió en los 14
