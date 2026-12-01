@@ -90,6 +90,18 @@ export function direccionDelRemitente(remitente: string): string | null {
   return DIRECCION.test(direccion) ? direccion : null;
 }
 
+/**
+ * M3-65: las casillas del equipo que reenvían a sales@ un mail de una agencia
+ * (cuando la agencia no copió a sales@, o para "pasar a mano" una reserva).
+ * Solo estas direcciones exactas: ninguna otra de hitravel.com.ar cuenta.
+ */
+export const REENVIADORES_DEL_EQUIPO: readonly string[] = ["ccalomarde@hitravel.com.ar", "operaciones3@hitravel.com.ar"];
+
+export function esReenviadorDelEquipo(remitente: string): boolean {
+  const direccion = direccionDelRemitente(remitente);
+  return direccion !== null && REENVIADORES_DEL_EQUIPO.includes(direccion);
+}
+
 let reglasDelArchivoCache: ReglaRemitente[] | null = null;
 
 /** Las reglas de `data/agencias.csv` (leídas una vez por proceso). */

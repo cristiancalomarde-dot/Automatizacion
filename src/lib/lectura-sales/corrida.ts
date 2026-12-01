@@ -3,13 +3,14 @@ import type { RegistroLlamadasIA } from "@/lib/ia/registro-llamadas";
 import type { RegistroUsoIA } from "@/lib/ia/techo-gasto";
 import { camposDeEml } from "@/lib/modo-prueba/leer-archivo";
 import { crearTopeDeCorrida } from "@/lib/modo-prueba/tope-corrida";
-import { AGENCIA_DESCONOCIDA, agenciaDelRemitente } from "@/lib/reservas/agencias";
+import { AGENCIA_DESCONOCIDA, agenciaDelRemitente, esReenviadorDelEquipo } from "@/lib/reservas/agencias";
 import type { DependenciasReservas } from "@/lib/reservas/emparejar/reservas-del-mail";
 import type { ResultadoLectura } from "@/lib/reservas/extraer";
 import { decidirEntrada, TEXTO_SALTEO, type DecisionEntrada } from "@/lib/reservas/filtro-entrada";
 import { guardarMailRecibido } from "@/lib/reservas/guardar";
 import { huellaDelMail, normalizarMessageId } from "@/lib/reservas/huella";
 import { MOTIVOS, type MailParaLeer } from "@/lib/reservas/preparar-mail";
+import { entradaDelReenvio } from "@/lib/reservas/reenvio-del-equipo";
 import { cargarReservasDelAsunto, procesarMail } from "@/lib/reservas/procesar-mail";
 import type { MailEntrada } from "@/lib/reservas/tipos";
 import { TEXTOS } from "@/lib/textos";
@@ -42,9 +43,16 @@ import { DIAS_VENTANA, desdeCuandoLeer } from "./ventana";
  *
  * Nunca modifica la casilla ni manda mails (#15, #16): la casilla solo tiene
  * métodos de lectura.
+ *
+ * M3-65: un reenvío del equipo (`REENVIADORES_DEL_EQUIPO`) se baja y se decide
+ * con el cuerpo: entra como la agencia del primer encabezado copiado que sea de
+ * una agencia (`entradaDelReenvio`); sin ninguno, se saltea sin IA ni rastro.
  */
 
 const T = TEXTOS.lecturaSales;
+
+/** M3-65: cómo figura un reenvío del equipo hasta que se baja su cuerpo. */
+const AGENCIA_REENVIO = "Reenvío del equipo";
 
 /** Tope de gasto de una corrida (además del techo del mes, #3). */
 export const TOPE_CORRIDA_SALES_USD = 2;
@@ -118,8 +126,11 @@ interface Candidato {
   tipo: "inbox" | "spam";
   uidValidity: number;
   huella: string;
+  /** La del remitente; en un reenvío del equipo, la del original cuando se baja el cuerpo (M3-65). */
   agencia: string;
-  /** Null: Kilroy o Journaway sin asunto, se decide con el cuerpo. */
+  /** M3-65: lo reenvió alguien del equipo; la agencia sale del cuerpo. */
+  reenvio: boolean;
+  /** Null: Kilroy o Journaway sin asunto, o un reenvío del equipo: se decide con el cuerpo. */
   decision: DecisionEntrada | null;
   visto: Visto | null;
   fuente?: Buffer;
@@ -244,8 +255,11 @@ async function juntarCandidatos(
       fila.carpetas.push(carpeta);
       fila.miro += sobres.length;
       const deAgencia = sobres
-        .map((sobre) => ({ sobre, agencia: agenciaDelRemitente(sobre.remitente) }))
-        .filter((x) => x.agencia !== AGENCIA_DESCONOCIDA);
+        .map((sobre) => {
+          const reenvio = esReenviadorDelEquipo(sobre.remitente);
+          return { sobre, reenvio, agencia: reenvio ? AGENCIA_REENVIO : agenciaDelRemitente(sobre.remitente) };
+        })
+        .filter((x) => x.reenvio || x.agencia !== AGENCIA_DESCONOCIDA);
       fila.de_agencias += deAgencia.length;
       const vistos = await buscarVistos(
         o.admin,
@@ -255,7 +269,7 @@ async function juntarCandidatos(
       );
 
       const elegidos: Candidato[] = [];
-      for (const { sobre, agencia } of deAgencia) {
+      for (const { sobre, agencia, reenvio } of deAgencia) {
         const huella = huellaDeSobre(sobre);
         const item = (accion: AccionListado, motivo: string) =>
           listado.push({ carpeta: tipo, fecha: sobre.fecha?.toISOString() ?? null, agencia, accion, motivo });
@@ -270,7 +284,8 @@ async function juntarCandidatos(
         huellasVistas.add(huella);
         let decision: DecisionEntrada | null = null;
         // Kilroy y Journaway sin asunto: el pedido de reserva se reconoce por el cuerpo (no está en el sobre).
-        if (!((agencia === "Kilroy" || agencia === "Journaway") && !sobre.asunto)) {
+        // M3-65: un reenvío del equipo, también (la agencia está en el encabezado copiado).
+        if (!reenvio && !((agencia === "Kilroy" || agencia === "Journaway") && !sobre.asunto)) {
           decision = await decidirEntrada(
             { remitente: sobre.remitente, asunto: sobre.asunto, cuerpoTexto: null },
             { dePrueba: false, buscarReservas: (asunto, ag) => cargarReservasDelAsunto(o.admin, asunto, ag, false, o.alcance?.() ?? null) },
@@ -281,10 +296,11 @@ async function juntarCandidatos(
           }
         }
         if (visto) item("reintentar", `Quedó pendiente (${visto.intentos} intentos fallidos)`);
+        else if (reenvio) item("leer", "Reenvío del equipo: se decide con el cuerpo");
         else if (!decision) item("leer", `${agencia} sin asunto: se decide con el cuerpo`);
         else if (decision.leer) item("leer", decision.motivo === "espera_vuelo" ? "Respuesta con el vuelo que espera una reserva" : "Mail original de reserva");
         else item("registrar", TEXTO_SALTEO[decision.motivo]);
-        elegidos.push({ sobre, tipo, uidValidity, huella, agencia, decision, visto });
+        elegidos.push({ sobre, tipo, uidValidity, huella, agencia, reenvio, decision, visto });
       }
 
       // #10: el cuerpo, solo de lo elegido (y nunca en el --solo-listar).
@@ -338,7 +354,14 @@ async function procesarCandidatos(o: OpcionesLectura, candidatos: Candidato[], f
     }
     let mailId: string | null = c.visto?.id ?? null;
     try {
-      const entrada = await entradaDe(c);
+      let entrada = await entradaDe(c);
+      if (c.reenvio) {
+        // M3-65: sin encabezado de una agencia, se saltea sin IA y sin dejar rastro.
+        const original = entradaDelReenvio(entrada);
+        if (!original) continue;
+        entrada = original;
+        c.agencia = original.agencia ?? c.agencia;
+      }
       const decision =
         c.decision ??
         (await decidirEntrada(entrada, {
