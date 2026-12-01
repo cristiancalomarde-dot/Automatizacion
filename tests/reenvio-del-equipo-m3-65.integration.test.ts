@@ -2,7 +2,7 @@
 //
 // Spec M3-65 — el reenvío del equipo entra como la agencia original. La lectura
 // de sales@ (M2-07) con una casilla IMAP FALSA, contra la BASE DE PRUEBAS y con
-// la IA FALSA (no gasta). Filas 1, 3, 4 y 5.
+// la IA FALSA (no gasta). Filas 1, 3, 4, 5 y 5b.
 //
 // Lo que crea la lectura nace real (#11 de M2-07): al terminar se le pone la
 // marca de prueba y se borra solo eso (registro-de-prueba.ts).
@@ -60,8 +60,12 @@ const cuerpoReenvio = [
     let falso: ImapFalso;
     const corridas: string[] = [];
     const guardados: string[] = [];
-    const ids = { reenvio: `<m3-65-${randomUUID()}@hitravel.com.ar>`, sinAgencia: `<m3-65-${randomUUID()}@hitravel.com.ar>` };
-    const uids = { reenvio: 0, equipo: 0, sinAgencia: 0 };
+    const ids = {
+      reenvio: `<m3-65-${randomUUID()}@hitravel.com.ar>`,
+      sinAgencia: `<m3-65-${randomUUID()}@hitravel.com.ar>`,
+      respuesta: `<m3-65-${randomUUID()}@hitravel.com.ar>`,
+    };
+    const uids = { reenvio: 0, equipo: 0, sinAgencia: 0, respuesta: 0 };
 
     const correr = async (ia: ReturnType<typeof iaFalsa>) => {
       const resumen = await leerSales({
@@ -110,6 +114,27 @@ const cuerpoReenvio = [
         }),
         fecha,
       });
+      // Fila 5b: operaciones3@ responde a Kilroy con copia a sales@; el citado trae el encabezado de Kilroy.
+      uids.respuesta = falso.agregar("INBOX", {
+        fuente: emlSintetico({
+          de: "operaciones3@hitravel.com.ar",
+          asunto: "RE: NEW BOOKING DK1603233/emoe - Ejemplo - KILROY booking request",
+          fecha,
+          messageId: ids.respuesta,
+          cuerpo: [
+            "Hola, confirmado.",
+            "",
+            "De: Kilroy Ejemplo <aarhus@kilroy.dk>",
+            "Enviado el: lunes, 30 de noviembre de 2026 09:00",
+            "Para: operaciones3@hitravel.com.ar",
+            "CC: sales@hitravel.com.ar",
+            "Asunto: NEW BOOKING DK1603233/emoe - Ejemplo - KILROY booking request",
+            "",
+            "Please book the following services.",
+          ].join("\r\n"),
+        }),
+        fecha,
+      });
     }, 420_000);
 
     afterAll(async () => {
@@ -134,11 +159,13 @@ const cuerpoReenvio = [
       expect(comandosDeEscritura(falso.comandos)).toEqual([]);
 
       // Fila 3: operations@ ni se baja. Fila 4: el reenvío sin agencia se baja, pero no gasta IA ni se guarda.
+      // Fila 5b: la respuesta "RE: NEW BOOKING …" de operaciones3@ ni se baja, ni se lista, ni deja fila.
       expect(falso.cuerposPedidos.map((x) => x.uid).sort()).toEqual([uids.reenvio, uids.sinAgencia].sort());
       expect(ia.create).toHaveBeenCalledTimes(1);
       expect(guardados).toHaveLength(1);
-      const { data: sinRastro } = await admin.from("mail_recibido").select("id").eq("message_id", ids.sinAgencia);
+      const { data: sinRastro } = await admin.from("mail_recibido").select("id").in("message_id", [ids.sinAgencia, ids.respuesta]);
       expect(sinRastro).toEqual([]);
+      expect(resumen.listado.filter((i) => i.agencia === "Kilroy")).toEqual([]);
 
       expect(resumen.listado.filter((i) => i.motivo === "Reenvío del equipo: se decide con el cuerpo")).toHaveLength(2);
       expect(resumen).toMatchObject({ procesados: 1, reservas_nuevas: 1, errores: [] });

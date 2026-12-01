@@ -18,6 +18,12 @@ El owner quiere usarlo también como forma de "pasar a mano" cualquier reserva a
   siempre: `decidirEntrada` con ese remitente y asunto, `procesarMail`, reservas sin marca de prueba. La fecha, la huella y el
   Message-ID siguen siendo los del reenvío (así no se vuelve a procesar).
 - Si no hay ningún encabezado de agencia: se saltea, sin IA y sin rastro, como hoy.
+- **Corrección 2026-12-01 (en seco sobre la casilla real):** operaciones3@ responde a las agencias con copia a sales@
+  (13 de 18 mails del equipo en 7 días eran "RE: NEW BOOKING …", "RE: de-DE Activity Booking …") y el citado trae el
+  encabezado de la agencia. **Un mail del equipo cuyo asunto (el del sobre) empieza con una marca de respuesta — `RE:`,
+  `AW:`, `SV:`, `Antw:`, `R:`, sin importar mayúsculas — es una respuesta, no un reenvío: se saltea en el sobre, sin bajar
+  el cuerpo ni dejar rastro.** Reenvío = asunto con `RV:/FW:/Fwd:/TR:/WG:` adelante o sin prefijo (el owner a veces
+  reescribe el asunto, ej. "Program Booking / Client Thüner / ID 68771043909 // SPAP05").
 - Cualquier agencia del CSV (Kilroy, Journaway, TourRadar, Adventure360…) con sus mismas reglas (Jysk se registra sin leer).
   Una agencia que no está en `data/agencias.csv` (por ejemplo Tourhub, todavía no cargada) no se reconoce: se saltea.
 - `--solo-listar`: el reenvío aparece como "leer" con motivo "Reenvío del equipo: se decide con el cuerpo".
@@ -31,6 +37,7 @@ El owner quiere usarlo también como forma de "pasar a mano" cualquier reserva a
 | 3 | **Otro `@hitravel.com.ar` (ej. sales@, operations@) sigue salteado** sin bajar el cuerpo | test de `corrida` |
 | 4 | **Un reenvío sin encabezado de agencia** se saltea sin IA y sin dejar fila en `mail_recibido` | test de `corrida` |
 | 5 | **El reenvío ya procesado no se vuelve a procesar** (huella / UID del reenvío) | test de `corrida` |
+| 5b | **Una respuesta del equipo ("RE: NEW BOOKING DK…", "AW: …") se saltea en el sobre** sin bajar el cuerpo; "RV: …" y un asunto sin prefijo siguen entrando | test unitario + test de `corrida` |
 | 6 | **Lo que ya estaba no cambia** | suite de `src` por tandas; tests de `lectura-sales`, `filtro-entrada`, `agencias` |
 
 ## 3. Qué queda afuera

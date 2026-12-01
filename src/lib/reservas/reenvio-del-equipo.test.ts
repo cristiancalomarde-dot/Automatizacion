@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { esReenviadorDelEquipo, REENVIADORES_DEL_EQUIPO } from "./agencias";
-import { asuntoSinPrefijos, entradaDelReenvio } from "./reenvio-del-equipo";
+import { asuntoSinPrefijos, entradaDelReenvio, esRespuesta } from "./reenvio-del-equipo";
 import type { MailEntrada } from "./tipos";
 
 // Spec M3-65: el reenvío del equipo entra como la agencia original (fila 2).
@@ -127,5 +127,55 @@ describe("entradaDelReenvio (fila 2)", () => {
     expect(entradaDelReenvio(reenvio({ cuerpoTexto: "sin encabezados" }))).toBeNull();
     expect(entradaDelReenvio(reenvio({ cuerpoTexto: "De: Tourhub <bookings@tourhub.co>\nAsunto: Booking 1" }))).toBeNull();
     expect(entradaDelReenvio(reenvio({ cuerpoTexto: null, cuerpoHtml: null }))).toBeNull();
+  });
+});
+
+// Corrección 2026-12-01 (fila 5b): operaciones3@ responde a las agencias con copia a sales@; el citado trae
+// el encabezado de la agencia. Una respuesta no es un reenvío.
+describe("esRespuesta (fila 5b)", () => {
+  it("asuntos reales de respuestas del equipo: RE:/AW:/SV:/Antw:/R:, sin importar mayúsculas ni espacios", () => {
+    for (const asunto of [
+      "RE: NEW BOOKING DK1603233/emoe - Ejemplo - KILROY booking request",
+      "RE: de-DE Activity Booking / Client Noell / ID 68537027513",
+      "RE: TOP URGENT/ Client Wagner / ID 58163799921",
+      "Re: algo",
+      "re:algo",
+      "  RE : algo",
+      "AW: Program Booking / Client X / ID 1",
+      "SV: Booking",
+      "Antw: Booking",
+      "R: Booking",
+      "RE: RV: Booking",
+    ]) {
+      expect(esRespuesta(asunto), asunto).toBe(true);
+    }
+  });
+
+  it("reenvíos y asuntos sin prefijo no son respuesta; 'RV:' tampoco, ni palabras que empiezan con 're'", () => {
+    for (const asunto of [
+      "Program Booking / Client Thüner / ID 68771043909 // SPAP05",
+      "RV: CONSULTA Booking / Client Ejemplo",
+      "RV: RE: de-DE Activity Booking / ID 65612345678",
+      "FW: Booking",
+      "Fwd: Booking",
+      "TR: Booking",
+      "WG: Booking",
+      "Reserva: Booking",
+      "Request: Booking",
+      "Rv: algo",
+      "Booking RE: X",
+      "",
+      null,
+      undefined,
+    ]) {
+      expect(esRespuesta(asunto), String(asunto)).toBe(false);
+    }
+  });
+
+  it("por defensa, entradaDelReenvio devuelve null si el asunto del sobre es una respuesta", () => {
+    expect(entradaDelReenvio(reenvio({ asunto: "RE: de-DE Activity Booking / Client Noell / ID 68537027513", cuerpoTexto: OUTLOOK }))).toBeNull();
+    expect(entradaDelReenvio(reenvio({ asunto: "Program Booking / Client Thüner / ID 68771043909 // SPAP05", cuerpoTexto: OUTLOOK }))?.agencia).toBe(
+      "Journaway",
+    );
   });
 });

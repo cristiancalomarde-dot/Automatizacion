@@ -10,7 +10,7 @@ import { decidirEntrada, TEXTO_SALTEO, type DecisionEntrada } from "@/lib/reserv
 import { guardarMailRecibido } from "@/lib/reservas/guardar";
 import { huellaDelMail, normalizarMessageId } from "@/lib/reservas/huella";
 import { MOTIVOS, type MailParaLeer } from "@/lib/reservas/preparar-mail";
-import { entradaDelReenvio } from "@/lib/reservas/reenvio-del-equipo";
+import { entradaDelReenvio, esRespuesta } from "@/lib/reservas/reenvio-del-equipo";
 import { cargarReservasDelAsunto, procesarMail } from "@/lib/reservas/procesar-mail";
 import type { MailEntrada } from "@/lib/reservas/tipos";
 import { TEXTOS } from "@/lib/textos";
@@ -47,6 +47,8 @@ import { DIAS_VENTANA, desdeCuandoLeer } from "./ventana";
  * M3-65: un reenvío del equipo (`REENVIADORES_DEL_EQUIPO`) se baja y se decide
  * con el cuerpo: entra como la agencia del primer encabezado copiado que sea de
  * una agencia (`entradaDelReenvio`); sin ninguno, se saltea sin IA ni rastro.
+ * Una respuesta del equipo ("RE: …", `esRespuesta`) no es reenvío: se descarta
+ * en el sobre, sin bajar el cuerpo.
  */
 
 const T = TEXTOS.lecturaSales;
@@ -256,7 +258,9 @@ async function juntarCandidatos(
       fila.miro += sobres.length;
       const deAgencia = sobres
         .map((sobre) => {
-          const reenvio = esReenviadorDelEquipo(sobre.remitente);
+          // M3-65 (corrección 2026-12-01): una respuesta del equipo con copia a sales@ ("RE: NEW BOOKING …")
+          // no es un reenvío: queda como un @hitravel.com.ar más y se descarta en el sobre, sin bajar el cuerpo.
+          const reenvio = esReenviadorDelEquipo(sobre.remitente) && !esRespuesta(sobre.asunto);
           return { sobre, reenvio, agencia: reenvio ? AGENCIA_REENVIO : agenciaDelRemitente(sobre.remitente) };
         })
         .filter((x) => x.reenvio || x.agencia !== AGENCIA_DESCONOCIDA);

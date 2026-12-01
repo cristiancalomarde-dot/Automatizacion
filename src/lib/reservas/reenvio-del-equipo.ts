@@ -20,7 +20,20 @@ export function asuntoSinPrefijos(asunto: string | null | undefined): string | n
   return asunto?.replace(PREFIJOS, "").trim() || null;
 }
 
+/**
+ * Corrección 2026-12-01 (fila 5b): el equipo responde a las agencias con copia
+ * a sales@ y el citado trae el encabezado de la agencia. Un asunto que empieza
+ * con una marca de respuesta (RE:/AW:/SV:/Antw:/R:) es una respuesta, no un
+ * reenvío. "RV:" es reenvío (no respuesta); "Reserva:" no es "RE:".
+ */
+const RESPUESTA = /^\s*(?:re|aw|sv|antw|r)\s*:/i;
+
+export function esRespuesta(asunto: string | null | undefined): boolean {
+  return !!asunto && RESPUESTA.test(asunto);
+}
+
 export function entradaDelReenvio(e: MailEntrada): MailEntrada | null {
+  if (esRespuesta(e.asunto)) return null;
   const texto = e.cuerpoTexto?.trim() ? e.cuerpoTexto : e.cuerpoHtml ? htmlATexto(e.cuerpoHtml) : "";
   for (const enc of encabezadosCopiados(texto)) {
     if (!enc.direccion) continue;
