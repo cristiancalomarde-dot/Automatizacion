@@ -35,6 +35,7 @@ describe("data/agencias.csv (fila 8)", () => {
         "kilroy.no",
         "kilroy.se",
         "kilroy.uk",
+        "kilroytravel.nl",
       ].sort(),
     );
     expect(valores("Jysk", "dominio")).toEqual(["jr.dk"]);
@@ -95,6 +96,7 @@ describe("agenciaDelRemitente (fila 9)", () => {
     ["Copenhagen@Kilroy.DK", "Kilroy"],
     ["oslo@kilroy.no", "Kilroy"],
     ["travels@kilroy.co.uk", "Kilroy"],
+    ["amsterdam@kilroytravel.nl", "Kilroy"],
     ["alguien@jr.dk", "Jysk"],
     ["explore@mail.tourradar.com", "TourRadar"],
     ["msg@notify.tourradar.com", "TourRadar"],
