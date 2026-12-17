@@ -172,6 +172,13 @@ describe("esRespuesta (fila 5b)", () => {
     }
   });
 
+  it("las marcas del filtro de spam no esconden la respuesta (M3-66)", () => {
+    expect(esRespuesta("****SPAM**** [POSIBLE MALWARE] Re: NEW BOOKING: NL1604100 - Ronald Robertus Huikeshoven x2")).toBe(true);
+    expect(esRespuesta("[SPAM] RE: Booking")).toBe(true);
+    expect(esRespuesta("****SPAM**** NEW BOOKING: NL0000042")).toBe(false);
+    expect(esRespuesta("[EXTERNAL] RV: Booking")).toBe(false);
+  });
+
   it("por defensa, entradaDelReenvio devuelve null si el asunto del sobre es una respuesta", () => {
     expect(entradaDelReenvio(reenvio({ asunto: "RE: de-DE Activity Booking / Client Noell / ID 68537027513", cuerpoTexto: OUTLOOK }))).toBeNull();
     expect(entradaDelReenvio(reenvio({ asunto: "Program Booking / Client Thüner / ID 68771043909 // SPAP05", cuerpoTexto: OUTLOOK }))?.agencia).toBe(

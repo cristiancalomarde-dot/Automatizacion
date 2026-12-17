@@ -1,6 +1,7 @@
 import { encabezadosCopiados } from "@/lib/modo-prueba/leer-archivo";
 import { AGENCIA_DESCONOCIDA, agenciaDelRemitente } from "./agencias";
 import { htmlATexto } from "./html-a-texto";
+import { sinMarcasDeFiltro } from "./respuestas";
 import type { MailEntrada } from "./tipos";
 
 /**
@@ -24,12 +25,13 @@ export function asuntoSinPrefijos(asunto: string | null | undefined): string | n
  * Corrección 2026-12-01 (fila 5b): el equipo responde a las agencias con copia
  * a sales@ y el citado trae el encabezado de la agencia. Un asunto que empieza
  * con una marca de respuesta (RE:/AW:/SV:/Antw:/R:) es una respuesta, no un
- * reenvío. "RV:" es reenvío (no respuesta); "Reserva:" no es "RE:".
+ * reenvío. "RV:" es reenvío (no respuesta); "Reserva:" no es "RE:". Las marcas
+ * del filtro de spam del comienzo no cuentan (M3-66, `sinMarcasDeFiltro`).
  */
 const RESPUESTA = /^\s*(?:re|aw|sv|antw|r)\s*:/i;
 
 export function esRespuesta(asunto: string | null | undefined): boolean {
-  return !!asunto && RESPUESTA.test(asunto);
+  return !!asunto && RESPUESTA.test(sinMarcasDeFiltro(asunto));
 }
 
 export function entradaDelReenvio(e: MailEntrada): MailEntrada | null {

@@ -22,8 +22,20 @@ import type { ReservaExistente } from "./intercambio";
 /** Respuesta o reenvío: el asunto empieza con Re:, RE:, SV:, Sv:, AW:, VS:, Fwd:, FW:, RV: (también repetidos). */
 const PREFIJO_RESPUESTA = /^\s*(re|sv|aw|vs|fwd|fw|rv)\s*:/i;
 
+/**
+ * M3-66: el filtro de spam (Ferozo) antepone marcas al asunto
+ * ("****SPAM**** [POSIBLE MALWARE] Re: …"). Se quitan del comienzo, repetidas y
+ * en cualquier orden: asteriscos+SPAM+asteriscos y cualquier "[…]". Solo para
+ * decidir; el asunto guardado queda como llegó.
+ */
+const MARCAS_DE_FILTRO = /^(?:\s*(?:\*+\s*spam\s*\*+|\[[^\]]*\]))+\s*/i;
+
+export function sinMarcasDeFiltro(asunto: string | null | undefined): string {
+  return (asunto ?? "").replace(MARCAS_DE_FILTRO, "");
+}
+
 export function esRespuesta(asunto: string | null | undefined): boolean {
-  return PREFIJO_RESPUESTA.test(asunto ?? "");
+  return PREFIJO_RESPUESTA.test(sinMarcasDeFiltro(asunto));
 }
 
 /** Los números de reserva que trae el asunto, normalizados como `booking-id.ts`. */

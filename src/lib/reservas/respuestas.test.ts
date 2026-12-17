@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esRespuesta, numerosDelAsunto, respuestaMereceLectura, type ReservaParaRespuesta } from "./respuestas";
+import { esRespuesta, numerosDelAsunto, sinMarcasDeFiltro, respuestaMereceLectura, type ReservaParaRespuesta } from "./respuestas";
 
 /**
  * Owner, 2026-10-14 (plan M2 §3, DECISIONS): los vuelos casi siempre llegan
@@ -32,6 +32,24 @@ describe("esRespuesta", () => {
     expect(esRespuesta("NEW FLIGHT: DK1562336 /emri - flights")).toBe(false);
     expect(esRespuesta("Reserva nueva DK1562336")).toBe(false);
     expect(esRespuesta(null)).toBe(false);
+  });
+});
+
+describe("marcas del filtro de spam (M3-66)", () => {
+  it("el asunto real de NL1604100 con ****SPAM**** [POSIBLE MALWARE] es respuesta", () => {
+    expect(esRespuesta("****SPAM**** [POSIBLE MALWARE] Re: NEW BOOKING: NL1604100 - Ronald Robertus Huikeshoven x2")).toBe(true);
+  });
+  it("[SPAM] RE: y [EXTERNAL] Fwd: son respuesta; un original con marcas no lo es", () => {
+    expect(esRespuesta("[SPAM] RE: NEW BOOKING: DK0000042")).toBe(true);
+    expect(esRespuesta("[EXTERNAL] Fwd: NEW BOOKING: DK0000042")).toBe(true);
+    expect(esRespuesta("**spam** [X] [Y] ***SPAM*** Re: x")).toBe(true);
+    expect(esRespuesta("****SPAM**** NEW BOOKING: NL0000042 - Inventado x2")).toBe(false);
+    expect(esRespuesta("[POSIBLE MALWARE] NEW BOOKING: NL0000042")).toBe(false);
+  });
+  it("sinMarcasDeFiltro quita solo las marcas del comienzo", () => {
+    expect(sinMarcasDeFiltro("****SPAM**** [POSIBLE MALWARE] Re: x")).toBe("Re: x");
+    expect(sinMarcasDeFiltro("NEW BOOKING [x] ****SPAM****")).toBe("NEW BOOKING [x] ****SPAM****");
+    expect(sinMarcasDeFiltro(null)).toBe("");
   });
 });
 

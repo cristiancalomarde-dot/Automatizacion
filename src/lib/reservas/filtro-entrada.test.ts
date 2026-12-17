@@ -225,6 +225,12 @@ describe("decidirEntrada", () => {
     expect(buscar).toHaveBeenCalledWith("Re: Pax Inventado UK0000099", "Kilroy");
   });
 
+  it("una respuesta con marcas del filtro de spam y sin reserva cargada no se lee (M3-66, NL1604100)", async () => {
+    const asunto = "****SPAM**** [POSIBLE MALWARE] Re: NEW BOOKING: NL1604100 - Ronald Robertus Huikeshoven x2";
+    const d = await decidirEntrada({ remitente: "atde@kilroytravel.nl", asunto }, { buscarReservas: sinReservas(), dePrueba: false });
+    expect(d).toMatchObject({ leer: false, agencia: "Kilroy", motivo: "respuesta_sin_reserva" });
+  });
+
   it("una respuesta con la reserva cargada pero sin esperar vuelo no se lee", async () => {
     const buscar = vi.fn(async () => [reserva({ estado: "recibida", motivos_revision: [] })]);
     const d = await decidirEntrada({ remitente: "testtown@kilroy.dk", asunto: "Sv: Sv: RV: DK0000077 - Inventado" }, { buscarReservas: buscar, dePrueba: true });
